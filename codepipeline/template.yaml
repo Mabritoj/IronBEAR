@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  CodePipeline and CodeBuild projects (verify, deploy) for the IronBEAR site. The pipeline
-  verifies the SAM template and website, then deploys the app stack (template.yaml at the repo
-  root) and publishes the website build to S3 + CloudFront. Deploy it with
+  CodePipeline and CodeBuild projects (verify, deploy) for IronBEAR (webapp/). The pipeline
+  verifies the SAM template and website, then deploys the app stack
+  (webapp/template.yaml) and publishes the website build to S3 + CloudFront. Deploy it with
   codepipeline/samconfig.toml (see samconfig.toml.example).
 
 Parameters:
@@ -36,7 +36,7 @@ Parameters:
     Default: ironbear
     Description: >-
       CloudFormation stack name of the app stack, matching stack_name in
-      the root samconfig.toml. Deploy permissions are scoped to this exact stack and
+      webapp/samconfig.toml. Deploy permissions are scoped to this exact stack and
       its nested stacks, never a prefix wildcard.
   DomainName:
     Type: String
@@ -57,13 +57,13 @@ Parameters:
     Type: String
     Default: ironbear
     Description: >-
-      S3 prefix for sam deploy, matching s3_prefix in the root samconfig.toml. The bucket is
+      S3 prefix for sam deploy, matching s3_prefix in webapp/samconfig.toml. The bucket is
       shared with other projects, so the deploy role can only use objects under this prefix.
   CfnDeployRoleArn:
     Type: String
     Description: >-
       ARN of the existing CloudFormation execution role (ironbear-cfn-deployment, the
-      role_arn in the root samconfig.toml). Passed to sam deploy --role-arn so
+      role_arn in webapp/samconfig.toml). Passed to sam deploy --role-arn so
       CodeBuildDeployRole never needs the app stack's own resource permissions directly.
   EnableManualApproval:
     Type: String
@@ -225,7 +225,7 @@ Resources:
                   # Nested stacks are named {parent}-{logicalId}-{random}. Listing the logical IDs
                   # (rather than a bare ${StackName}-* prefix) keeps this role away from sibling
                   # stacks that share the prefix, such as this pipeline's own stack. A new nested
-                  # stack in the root template.yaml must be added here too.
+                  # stack in webapp/template.yaml must be added here too.
                   # DynamoDbStack does not exist yet; it is listed ready for the first table.
                   - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${StackName}-CloudFrontStack-*/*"
                   - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${StackName}-DynamoDbStack-*/*"
@@ -238,7 +238,7 @@ Resources:
                 Action: iam:PassRole
                 Resource: !Ref CfnDeployRoleArn
               # Website publish: the bucket is created by the app stack's CloudFrontStack
-              # (infrastructure/cloudfront.yaml).
+              # (webapp/infrastructure/cloudfront.yaml).
               - Effect: Allow
                 Action:
                   - s3:ListBucket

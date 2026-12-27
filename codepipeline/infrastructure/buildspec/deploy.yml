@@ -1,9 +1,9 @@
 version: 0.2
 
-# Deploys template.yaml (the app stack and its nested stack), then builds website/ and
+# Deploys webapp/template.yaml (the app stack and its nested stack), then builds webapp/website/ and
 # publishes it to the bucket and distribution named in that stack's outputs.
 #
-# The root samconfig.toml is gitignored, so every sam deploy setting is passed explicitly
+# webapp/samconfig.toml is gitignored, so every sam deploy setting is passed explicitly
 # from the CodeBuild project's environment variables, which come from the pipeline stack's
 # parameters.
 
@@ -21,7 +21,7 @@ phases:
     commands:
       - |
         set -euo pipefail
-        cd "$CODEBUILD_SRC_DIR"
+        cd "$CODEBUILD_SRC_DIR/webapp"
         REGION="${AWS_REGION:-$AWS_DEFAULT_REGION}"
 
         sam build
@@ -41,7 +41,7 @@ phases:
             "WebsiteBucketName=$WEBSITE_BUCKET_NAME"
       - |
         set -euo pipefail
-        cd "$CODEBUILD_SRC_DIR/website"
+        cd "$CODEBUILD_SRC_DIR/webapp/website"
         REGION="${AWS_REGION:-$AWS_DEFAULT_REGION}"
 
         # Fails when the output is missing: the CLI prints nothing (or "None") and exits 0.
