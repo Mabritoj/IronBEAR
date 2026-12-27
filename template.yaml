@@ -27,7 +27,7 @@ Parameters:
       Globally unique name of the private S3 bucket that holds the built site. Lowercase letters,
       digits, and dashes only (3-60 chars). No dots.
     AllowedPattern: ^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$
-    ConstraintDescription: Use 3-60 lowercase letters, digits, or dashes, with no dots (e.g. ironbear-prd-website).
+    ConstraintDescription: Use 3-60 lowercase letters, digits, or dashes, with no dots (e.g. ironbear-dev).
 
 Resources:
   CloudFrontStack:
@@ -41,10 +41,10 @@ Resources:
 
 Outputs:
   WebsiteBucketName:
-    Description: Bucket the built site is synced into (read by scripts/deploy-website.mjs)
+    Description: Bucket the built site is synced into (read by codepipeline deploy.yml)
     Value: !GetAtt CloudFrontStack.Outputs.WebsiteBucketName
   DistributionId:
-    Description: Distribution invalidated after a site deploy (read by scripts/deploy-website.mjs)
+    Description: Distribution invalidated after a site deploy (read by codepipeline deploy.yml)
     Value: !GetAtt CloudFrontStack.Outputs.DistributionId
   DistributionDomainName:
     Description: The distribution's own *.cloudfront.net domain

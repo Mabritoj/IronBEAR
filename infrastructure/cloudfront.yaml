@@ -19,7 +19,7 @@ Parameters:
       digits, and dashes only (3-60 chars). No dots: this name is reused in CloudFront resource
       names, which reject dots, and S3's HTTPS certificate doesn't match dotted bucket names.
     AllowedPattern: ^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$
-    ConstraintDescription: Use 3-60 lowercase letters, digits, or dashes, with no dots (e.g. ironbear-prd-website).
+    ConstraintDescription: Use 3-60 lowercase letters, digits, or dashes, with no dots (e.g. ironbear-dev).
 
 Resources:
   WebsiteBucket:
@@ -206,10 +206,10 @@ Resources:
 
 Outputs:
   WebsiteBucketName:
-    Description: Bucket the built site is synced into (read by scripts/deploy-website.mjs)
+    Description: Bucket the built site is synced into (read by codepipeline deploy.yml)
     Value: !Ref WebsiteBucket
   DistributionId:
-    Description: Distribution invalidated after a site deploy (read by scripts/deploy-website.mjs)
+    Description: Distribution invalidated after a site deploy (read by codepipeline deploy.yml)
     Value: !Ref WebsiteDistribution
   DistributionDomainName:
     Description: The distribution's own *.cloudfront.net domain

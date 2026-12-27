@@ -1,0 +1,46 @@
+# Copy this file to samconfig.toml and fill in your own AWS account's values.
+# samconfig.toml is gitignored - it holds real account IDs, role ARNs and domain details.
+#
+# Deploys codepipeline/template.yaml: the pipeline that verifies and deploys the app stack
+# and the website.
+#   sam deploy --config-env prd
+#
+# The app-stack values (StackName, DomainName, HostedZoneId, WebsiteBucketName, SamArtifacts*,
+# CfnDeployRoleArn) must match the root samconfig.toml.
+#
+# role_arn and CfnDeployRoleArn are different roles (see iam/README.md): role_arn deploys this
+# pipeline stack, CfnDeployRoleArn is what the pipeline uses to deploy the app stack.
+version = 0.1
+
+[prd]
+[prd.global.parameters]
+stack_name = "ironbear-prd-pipeline"
+
+[prd.validate.parameters]
+lint = true
+
+[prd.deploy.parameters]
+capabilities = "CAPABILITY_NAMED_IAM"
+confirm_changeset = true
+profile = "<YOUR_AWS_PROFILE>"
+s3_bucket = "<YOUR_SAM_DEPLOYMENTS_BUCKET>"
+s3_prefix = "ironbear-prd-pipeline"
+region = "us-east-1"
+role_arn = "arn:aws:iam::<YOUR_ACCOUNT_ID>:role/ironbear-codepipeline-cfn-deployment"
+parameter_overrides = [
+  "GitHubConnectionArn=<CODECONNECTIONS_ARN>",
+  "GitHubOwner=<GITHUB_OWNER>",
+  "GitHubRepo=IronBEAR",
+  "GitHubBranch=main",
+  "SourceDetectChanges=true",
+  "ProjectShortName=ironbear-prd",
+  "StackName=ironbear",
+  "DomainName=<YOUR_DOMAIN>",
+  "HostedZoneId=<YOUR_ROUTE53_HOSTED_ZONE_ID>",
+  "WebsiteBucketName=<YOUR_WEBSITE_BUCKET>",
+  "SamArtifactsBucketName=<YOUR_SAM_DEPLOYMENTS_BUCKET>",
+  "SamArtifactsPrefix=ironbear",
+  "CfnDeployRoleArn=arn:aws:iam::<YOUR_ACCOUNT_ID>:role/ironbear-cfn-deployment",
+  "EnableManualApproval=true"
+]
+tags = "BACKUP=\"ironbear-prd-pipeline\""
