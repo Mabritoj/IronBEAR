@@ -2,7 +2,7 @@
 
 React 19 + TypeScript 5.x single-page application (`website/`) backed by an AWS SAM Node.js/TypeScript Lambda backend (repo root). Two independent npm projects in one repo — no shared `package.json`, no npm workspaces.
 
-**Repo status:** `website/` (the landing page), `infrastructure/cloudfront.yaml`, `template.yaml` (root stack: just `CloudFrontStack` for now), `samconfig.toml.example`, and `scripts/deploy-website.mjs` exist. `handlers/`, `layers/`, `shared-types/`, and the root `tsconfig.json`/`jest.config.cjs` are still *planned* layouts — created when the first Lambda is added. There is only a `[prd]` environment in `samconfig.toml` (no `[dev]`), and the stack must deploy to `us-east-1` (CloudFront certificates). Check the tree before assuming something exists.
+**Repo status:** `website/` (the landing page), `infrastructure/cloudfront.yaml`, `template.yaml` (root stack: just `CloudFrontStack` for now), `samconfig.toml.example`, and `codepipeline/` (the CI/CD stack) exist. `handlers/`, `layers/`, `shared-types/`, and the root `tsconfig.json`/`jest.config.cjs` are still *planned* layouts — created when the first Lambda is added. There is only a `[prd]` environment in `samconfig.toml` (no `[dev]`), and the stack must deploy to `us-east-1` (CloudFront certificates). Check the tree before assuming something exists.
 
 ## Frontend (`website/`)
 
@@ -82,13 +82,7 @@ export function Button({ label, onClick, variant = 'primary' }: ButtonProps) {
 
 ### Deployment
 
-`website/` is a static site deployed independently of the SAM stack — build, `aws s3 sync` to the site bucket, then a CloudFront invalidation, in one npm script (`deploy:website`, run from the repo root). No env vars: `scripts/deploy-website.mjs` reads the bucket name and distribution ID from the deployed stack's `WebsiteBucketName` and `DistributionId` outputs, so a recreated stack can't leave a stale ID behind. The stack name, AWS profile and region are constants at the top of that script and must match `samconfig.toml`. It needs `cloudformation:DescribeStacks` as well as the S3 and CloudFront permissions.
-
-```
-npm run deploy:website                # build, sync, invalidate
-npm run deploy:website -- --dry-run   # look up the stack and print the steps without running them
-npm run test:scripts                  # unit tests for the stack-output lookup (Node's built-in runner)
-```
+The pipeline publishes `website/`: `codepipeline/infrastructure/buildspec/deploy.yml` builds it, syncs `dist/` to the site bucket and invalidates CloudFront, using the app stack's `WebsiteBucketName` and `DistributionId` outputs. There are no env vars and no local deploy script. See **CodePipeline** below.
 
 ## Backend (AWS SAM)
 
@@ -101,7 +95,7 @@ Node.js/TypeScript Lambda backend at the repo root. Follow the `aws-sam` skill f
 - `npm test` — Jest, over every `*.test.ts` under `handlers/` and `layers/common/`
 - `sam build` — bundles every handler with esbuild and builds `layers/common/` via its `Makefile`
 - `sam local invoke <FunctionLogicalId> -e handlers/<service>/<path>/<name>.event.json` — test a function locally against a sample event
-- `sam deploy --config-env dev` / `sam deploy --config-env prd` — deploy; `samconfig.toml` is gitignored (holds real account ID/role ARN/domain/hosted-zone-ID) — copy it from `samconfig.toml.example` (once scaffolded) and fill in your own values first
+- `sam deploy --config-env prd` — manual deploy, admin credentials only (the pipeline normally deploys this stack); `samconfig.toml` is gitignored (holds real account ID/role ARN/domain/hosted-zone-ID) — copy it from `samconfig.toml.example` (once scaffolded) and fill in your own values first
 
 **Windows/local-build notes:** `esbuild` must be installed globally (`npm install -g esbuild`) for `sam build` to succeed locally — SAM's esbuild builder only installs a function's production dependencies, never devDependencies, so `esbuild` in a handler's own `package.json` isn't enough. If the AWS SAM CLI isn't on `PATH`, invoke it by its full install path (e.g. `C:\Program Files\Amazon\AWSSAMCLI\bin\sam.cmd`). If `sam` commands fail with "AWS Region was not found," set `AWS_DEFAULT_REGION` (e.g. `AWS_DEFAULT_REGION=us-east-1`) or pass `--region` explicitly. `sam local invoke` requires Docker; without it, `sam build` still fully verifies the bundling pipeline.
 
@@ -136,6 +130,20 @@ Node.js/TypeScript Lambda backend at the repo root. Follow the `aws-sam` skill f
 ### Testing
 
 Jest (not Vitest — that's `website/`'s test runner). AWS SDK calls are mocked with `aws-sdk-client-mock`, never hit against real AWS resources in unit tests. Mocked tests don't prove IAM, table, or API Gateway wiring — use `sam local invoke` or a deployed dev stack for that.
+
+## CodePipeline (`codepipeline/`)
+
+One pipeline (`ironbear-prd`) deploys the live site: Source (push to `main`) → Verify → manual Approve → Deploy. Modelled on Filacrypt's. Runbook: `codepipeline/README.md`.
+
+- **Verify** (`infrastructure/buildspec/verify.yml`): `sam validate --lint`, website typecheck + lint + Vitest + build, `sam build`.
+- **Deploy** (`infrastructure/buildspec/deploy.yml`): `sam deploy` of the root `template.yaml` with `--role-arn`, then the website publish.
+- The developer PC's IAM user can only deploy the pipeline stack: `cd codepipeline && sam deploy --config-env prd`. Buildspec edits need no redeploy; stage, IAM and parameter changes do.
+- **A new app-stack parameter** goes in `codepipeline/template.yaml` (parameter + `DeployProject` env var), `deploy.yml` (`--parameter-overrides`) and `codepipeline/samconfig.toml.example`.
+- **A new nested stack** goes in `CodeBuildDeployRole` in `codepipeline/template.yaml`, `NestedStacks` in `iam/webapp-backend-policy.json` and `DeployAppStack` in `iam/codepipeline-boundary-policy.json`.
+- **A new resource type** in either template needs its actions in the matching deploy role's policy in `codepipeline/iam/`. **A new permission on a pipeline or CodeBuild role** must also be added to `iam/codepipeline-boundary-policy.json`, or it has no effect. These policies are published by hand, so tell the user when one changes.
+- **Backend IAM is already in place** for Lambda, the common layer and one DynamoDB table, scoped by name: functions `ironbear-webapp-*` (logical ID ending in `Function`), layer `ironbear-webapp-common`, table `ironbear-webapp` in a nested `DynamoDbStack`. Every function role must set `PermissionsBoundary` to `ironbear-webapp-boundary-policy` (put it in `Globals`), and a new permission on a function role must be added to `iam/webapp-boundary-policy.json`.
+- **Not in place yet:** API Gateway, Cognito and SES permissions (`iam/README.md` says why), and the esbuild, backend install and test steps in the buildspecs.
+- Never scope a policy to `ironbear-*`: the `ironbear-agentcore` project shares the AWS account and would match. Use `ironbear-prd` names.
 
 ## Workflow
 

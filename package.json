@@ -3,9 +3,5 @@
   "private": true,
   "version": "0.0.0",
   "license": "MIT",
-  "type": "module",
-  "scripts": {
-    "deploy:website": "node scripts/deploy-website.mjs",
-    "test:scripts": "node --test \"scripts/*.test.mjs\""
-  }
+  "type": "module"
 }

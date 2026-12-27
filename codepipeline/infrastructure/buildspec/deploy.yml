@@ -1,0 +1,63 @@
+version: 0.2
+
+# Deploys template.yaml (the app stack and its nested stack), then builds website/ and
+# publishes it to the bucket and distribution named in that stack's outputs.
+#
+# The root samconfig.toml is gitignored, so every sam deploy setting is passed explicitly
+# from the CodeBuild project's environment variables, which come from the pipeline stack's
+# parameters.
+
+env:
+  shell: bash
+  variables:
+    SAM_CLI_TELEMETRY: "0"
+    CI: "true"
+
+phases:
+  install:
+    commands:
+      - bash "$CODEBUILD_SRC_DIR/codepipeline/infrastructure/scripts/install-deps.sh"
+  build:
+    commands:
+      - |
+        set -euo pipefail
+        cd "$CODEBUILD_SRC_DIR"
+        REGION="${AWS_REGION:-$AWS_DEFAULT_REGION}"
+
+        sam build
+        sam deploy \
+          --stack-name "$STACK_NAME" \
+          --s3-bucket "$SAM_BUCKET" \
+          --s3-prefix "$SAM_PREFIX" \
+          --region "$REGION" \
+          --role-arn "$CFN_DEPLOY_ROLE_ARN" \
+          --capabilities CAPABILITY_IAM \
+          --tags "BACKUP=$STACK_NAME" \
+          --no-confirm-changeset \
+          --no-fail-on-empty-changeset \
+          --parameter-overrides \
+            "DomainName=$DOMAIN_NAME" \
+            "HostedZoneId=$HOSTED_ZONE_ID" \
+            "WebsiteBucketName=$WEBSITE_BUCKET_NAME"
+      - |
+        set -euo pipefail
+        cd "$CODEBUILD_SRC_DIR/website"
+        REGION="${AWS_REGION:-$AWS_DEFAULT_REGION}"
+
+        # Fails when the output is missing: the CLI prints nothing (or "None") and exits 0.
+        output() {
+          local value
+          value="$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" \
+            --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text)"
+          if [[ -z "$value" || "$value" == "None" ]]; then
+            echo "Stack $STACK_NAME has no $1 output" >&2
+            return 1
+          fi
+          echo "$value"
+        }
+        WEBSITE_BUCKET="$(output WebsiteBucketName)"
+        DISTRIBUTION_ID="$(output DistributionId)"
+
+        npm run build
+        aws s3 sync dist "s3://$WEBSITE_BUCKET/" --delete --region "$REGION"
+        aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*"
