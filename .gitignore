@@ -2,7 +2,7 @@ node_modules/
 .aws-sam/
 samconfig.toml
 *.local
-website/dist/
+webapp/website/dist/
 coverage/
 .env
 .env.*

@@ -1,6 +1,8 @@
 # Project: IronBEAR
 
-React 19 + TypeScript 5.x single-page application (`website/`) backed by an AWS SAM Node.js/TypeScript Lambda backend (repo root). Two independent npm projects in one repo — no shared `package.json`, no npm workspaces.
+React 19 + TypeScript 5.x single-page application (`webapp/website/`) backed by an AWS SAM Node.js/TypeScript Lambda backend (`webapp/`). Two independent npm projects in one repo — no shared `package.json`, no npm workspaces. `codepipeline/` holds the CI/CD stack that verifies and deploys both.
+
+**Paths below are relative to `webapp/`** unless they start with `webapp/` or `codepipeline/`. The repo root keeps only repo-level files (`CLAUDE.md`, `LICENSE`, `.gitignore`).
 
 **Repo status:** `website/` (the landing page), `infrastructure/cloudfront.yaml`, `template.yaml` (root stack: just `CloudFrontStack` for now), `samconfig.toml.example`, and `codepipeline/` (the CI/CD stack) exist. `handlers/`, `layers/`, `shared-types/`, and the root `tsconfig.json`/`jest.config.cjs` are still *planned* layouts — created when the first Lambda is added. There is only a `[prd]` environment in `samconfig.toml` (no `[dev]`), and the stack must deploy to `us-east-1` (CloudFront certificates). Check the tree before assuming something exists.
 
@@ -8,7 +10,7 @@ React 19 + TypeScript 5.x single-page application (`website/`) backed by an AWS 
 
 ### Commands
 
-Run from inside `website/` (`cd website` first). Backend commands are in the Backend section below.
+Run from inside `webapp/website/` (`cd webapp/website` first). Backend commands are in the Backend section below.
 
 - `npm run dev` — start dev server (port 3000)
 - `npm run build` — production build
@@ -86,11 +88,11 @@ The pipeline publishes `website/`: `codepipeline/infrastructure/buildspec/deploy
 
 ## Backend (AWS SAM)
 
-Node.js/TypeScript Lambda backend at the repo root. Follow the `aws-sam` skill for scaffolding a project or new function, writing handlers, and reviewing `template.yaml` — its `references/` files are the source of truth for the conventions summarized here.
+Node.js/TypeScript Lambda backend in `webapp/`. Follow the `aws-sam` skill for scaffolding a project or new function, writing handlers, and reviewing `template.yaml` — its `references/` files are the source of truth for the conventions summarized here.
 
-### Commands (run from repo root)
+### Commands (run from `webapp/`)
 
-- `npm install` — install root devDependencies (shared across `handlers/`/`layers/common/` for typechecking and testing; each handler folder and `layers/common/` also get their own independent `npm install` for their own runtime/build deps)
+- `npm install` — install `webapp/` devDependencies (shared across `handlers/`/`layers/common/` for typechecking and testing; each handler folder and `layers/common/` also get their own independent `npm install` for their own runtime/build deps)
 - `npm run typecheck` — `tsc --noEmit` over `handlers/` and `layers/common/src/`
 - `npm test` — Jest, over every `*.test.ts` under `handlers/` and `layers/common/`
 - `sam build` — bundles every handler with esbuild and builds `layers/common/` via its `Makefile`
@@ -133,10 +135,10 @@ Jest (not Vitest — that's `website/`'s test runner). AWS SDK calls are mocked 
 
 ## CodePipeline (`codepipeline/`)
 
-One pipeline (`ironbear-prd`) deploys the live site: Source (push to `main`) → Verify → manual Approve → Deploy. Modelled on Filacrypt's. Runbook: `codepipeline/README.md`.
+One pipeline (`ironbear-prd`) deploys the live site: Source (push to `main`) → Verify → manual Approve → Deploy. Modelled on Filacrypt's. Runbook: `codepipeline/README.md`. Paths in this section are relative to `codepipeline/`.
 
 - **Verify** (`infrastructure/buildspec/verify.yml`): `sam validate --lint`, website typecheck + lint + Vitest + build, `sam build`.
-- **Deploy** (`infrastructure/buildspec/deploy.yml`): `sam deploy` of the root `template.yaml` with `--role-arn`, then the website publish.
+- **Deploy** (`infrastructure/buildspec/deploy.yml`): `sam deploy` of `webapp/template.yaml` with `--role-arn`, then the website publish.
 - The developer PC's IAM user can only deploy the pipeline stack: `cd codepipeline && sam deploy --config-env prd`. Buildspec edits need no redeploy; stage, IAM and parameter changes do.
 - **A new app-stack parameter** goes in `codepipeline/template.yaml` (parameter + `DeployProject` env var), `deploy.yml` (`--parameter-overrides`) and `codepipeline/samconfig.toml.example`.
 - **A new nested stack** goes in `CodeBuildDeployRole` in `codepipeline/template.yaml`, `NestedStacks` in `iam/webapp-backend-policy.json` and `DeployAppStack` in `iam/codepipeline-boundary-policy.json`.

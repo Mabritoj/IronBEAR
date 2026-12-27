@@ -6,7 +6,7 @@
 #   sam deploy --config-env prd
 #
 # The app-stack values (StackName, DomainName, HostedZoneId, WebsiteBucketName, SamArtifacts*,
-# CfnDeployRoleArn) must match the root samconfig.toml.
+# CfnDeployRoleArn) must match webapp/samconfig.toml.
 #
 # role_arn and CfnDeployRoleArn are different roles (see iam/README.md): role_arn deploys this
 # pipeline stack, CfnDeployRoleArn is what the pipeline uses to deploy the app stack.

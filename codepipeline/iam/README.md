@@ -5,7 +5,7 @@ hand, once, because they have to exist before the pipeline stack does.
 
 | Role                                   | Deploys                                                       | Policies to attach                                                                                         |
 | -------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `ironbear-cfn-deployment`              | `template.yaml`: the site's infrastructure and future backend | `ironbear-webapp-backend-policy`, `ironbear-webapp-frontend-policy`, `ironbear-webapp-backend-role-policy` |
+| `ironbear-cfn-deployment`              | `webapp/template.yaml`: the site and the future backend       | `ironbear-webapp-backend-policy`, `ironbear-webapp-frontend-policy`, `ironbear-webapp-backend-role-policy` |
 | `ironbear-codepipeline-cfn-deployment` | `codepipeline/template.yaml`: the pipeline                    | `ironbear-codepipeline-policy`, `ironbear-codepipeline-role-policy`                                        |
 
 Every policy is named `ironbear-` plus its file name.
@@ -84,7 +84,7 @@ Custom trust policy** for each role, and attach the policies from the first tabl
 
 | File                          | Setting            | Role                                   |
 | ----------------------------- | ------------------ | -------------------------------------- |
-| `samconfig.toml`              | `role_arn`         | `ironbear-cfn-deployment`              |
+| `webapp/samconfig.toml`       | `role_arn`         | `ironbear-cfn-deployment`              |
 | `codepipeline/samconfig.toml` | `role_arn`         | `ironbear-codepipeline-cfn-deployment` |
 | `codepipeline/samconfig.toml` | `CfnDeployRoleArn` | `ironbear-cfn-deployment`              |
 

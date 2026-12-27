@@ -1,7 +1,7 @@
 # IronBEAR CodePipeline: setup runbook
 
-A CodePipeline (V2) that verifies and deploys the app stack (`template.yaml` at the repo root) and the website
-(`website/`).
+A CodePipeline (V2) that verifies and deploys `webapp/`: the app stack (`webapp/template.yaml`) and the website
+(`webapp/website/`).
 
 ```
 Source (push to main) -> Verify -> Approve (manual) -> Deploy
@@ -11,10 +11,10 @@ Source (push to main) -> Verify -> Approve (manual) -> Deploy
   production build, and `sam build`.
 - **Approve** waits for you in the CodePipeline console. Set `EnableManualApproval=false` to skip it.
 - **Deploy** (`infrastructure/buildspec/deploy.yml`) runs `sam deploy --role-arn <CfnDeployRoleArn>`, so CloudFormation
-  creates the resources, not the CodeBuild role. It then builds `website/`, syncs it to the bucket in the stack's
+  creates the resources, not the CodeBuild role. It then builds `webapp/website/`, syncs it to the bucket in the stack's
   `WebsiteBucketName` output and invalidates `DistributionId`.
 
-The root `samconfig.toml` is gitignored, so the pipeline passes every `sam deploy` setting from this stack's parameters.
+`webapp/samconfig.toml` is gitignored, so the pipeline passes every `sam deploy` setting from this stack's parameters.
 Keep the two in line.
 
 ## Prerequisites
@@ -67,7 +67,7 @@ After that, every push to `main` starts a run that stops at Approve. "Release ch
 - Buildspecs and `install-deps.sh` need no redeploy: CodeBuild reads them from the source at run time.
 - A **new app-stack parameter** goes in three places: a parameter plus a `DeployProject` environment variable in
   `template.yaml`, the `--parameter-overrides` in `deploy.yml`, and `samconfig.toml.example`.
-- A **new nested stack** in the root `template.yaml` goes in `CodeBuildDeployRole`'s CloudFormation resources,
+- A **new nested stack** in `webapp/template.yaml` goes in `CodeBuildDeployRole`'s CloudFormation resources,
   `NestedStacks` in `iam/webapp-backend-policy.json` and `DeployAppStack` in `iam/codepipeline-boundary-policy.json`.
 - To stop pushes from starting runs, redeploy with `SourceDetectChanges=false`.
 - If a deploy fails on a permission, the stack event names the action. Resource permissions belong to

@@ -1,6 +1,6 @@
 version: 0.2
 
-# Verifies the repo before anything is deployed: the SAM template, the website
+# Verifies webapp/ before anything is deployed: the SAM template, the website
 # (typecheck + lint + Vitest + production build) and `sam build`. Needs no AWS
 # permissions beyond logs/artifacts.
 
@@ -21,7 +21,7 @@ phases:
     commands:
       - |
         set -euo pipefail
-        cd "$CODEBUILD_SRC_DIR"
+        cd "$CODEBUILD_SRC_DIR/webapp"
 
         sam validate --lint --region "${AWS_REGION:-$AWS_DEFAULT_REGION}"
 
